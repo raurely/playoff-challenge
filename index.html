@@ -211,6 +211,11 @@ DST: </textarea>
     <h3 style="margin-top:22px">See or change your lineup</h3>
     <p class="note">Your full lineup is private &mdash; this page only ever shows picks after their games have started, so nobody else can pull yours up here. To see your own, tap the button and send the email <strong>from the address you submit your picks from</strong>; Luna replies with your current picks and which players have locked. To change your lineup, submit just the slot or slots you want to change from that same address &mdash; only those slots change, and only if the player hasn&rsquo;t locked yet.</p>
     <button type="button" id="showLineupBtn">Email me my lineup</button>
+    <h3 style="margin-top:22px">Questions about the rules?</h3>
+    <p class="note">Ask Luna &mdash; type your question below and tap the button. It opens an email to Luna, who checks for questions every few minutes and answers by email. Send it from the address you play with, so the reply finds you.</p>
+    <label for="questionText">Your question</label>
+    <textarea id="questionText" placeholder="e.g. Can I use a player again if his team gets a bye?"></textarea>
+    <button type="button" id="askBtn">Email my question to Luna</button>
   </section>
 
   <section>
@@ -473,6 +478,14 @@ DST: </textarea>
     if (!name) { alert("Enter your name above first, so Luna knows whose lineup to send."); return; }
     mailto("Playoff Challenge — show my lineup",
       "Name: " + name + "\nRound: " + round + "\n\nPlease send me my current lineup for this round, and tell me which of my players have locked.");
+  });
+
+  document.getElementById("askBtn").addEventListener("click", function () {
+    var q = document.getElementById("questionText").value.trim();
+    if (!q) { alert("Type your question first."); return; }
+    var name = document.getElementById("pickName").value.trim();
+    mailto("Playoff Challenge — question",
+      (name ? "Name: " + name + "\n\n" : "") + "Question: " + q);
   });
 
   document.getElementById("pickBtn").addEventListener("click", function () {
