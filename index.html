@@ -179,6 +179,7 @@
       <label for="pick-DST">Defense / special teams</label>
       <select id="pick-DST"><option value="">&mdash; choose &mdash;</option></select>
       <div id="capWarn" class="rule-alert" style="display:none" role="alert"></div>
+      <p class="note">Players lock 5 minutes before their game starts and come off this list. Already submitted? Sending a new lineup from your registered email replaces your old one &mdash; but only for players who haven&rsquo;t locked yet.</p>
     </div>
     <div id="pickFallback">
     <label for="pickList">Your picks</label>
@@ -192,7 +193,10 @@ K:
 DST: </textarea>
     </div>
     <button type="button" id="pickBtn">Submit picks by email</button>
-    <p class="note">Your picks stay hidden until each player&rsquo;s game starts. Luna checks them against the one-use and team-limit rules and confirms by email.</p>
+    <p class="note">Your picks stay hidden until each player&rsquo;s game starts. Luna checks them against the one-use, team-limit, and lock rules and confirms by email.</p>
+    <h3 style="margin-top:22px">See or change your lineup</h3>
+    <p class="note">Your full lineup is private &mdash; this page only ever shows picks after their games have started, so nobody else can pull yours up here. To see your own, tap the button and send the email <strong>from your registered address</strong>; Luna replies with your current picks and which players have locked. To change your lineup, submit a new one above from that same address &mdash; it replaces your old lineup for every player who hasn&rsquo;t locked.</p>
+    <button type="button" id="showLineupBtn">Email me my lineup</button>
   </section>
 
   <section>
@@ -336,6 +340,13 @@ DST: </textarea>
   var fullPool = [];
   var teamCap = null;
   var dropdownMode = false;
+  var lockTimer = null;
+
+  function isLocked(p) {
+    if (!p || !p.starts) return false;
+    var t = new Date(p.starts).getTime();
+    return !isNaN(t) && t - Date.now() <= 5 * 60 * 1000;
+  }
 
   function buildPickSelects(pool, cap) {
     dropdownMode = true;
@@ -349,6 +360,8 @@ DST: </textarea>
     document.getElementById("pickSelects").style.display = "block";
     document.getElementById("pickFallback").style.display = "none";
     refreshPickState();
+    if (lockTimer) clearInterval(lockTimer);
+    lockTimer = setInterval(refreshPickState, 60000);
   }
 
   var ruleViolations = [];
@@ -373,6 +386,7 @@ DST: </textarea>
       });
       var eligible = fullPool.filter(function (p) {
         if (p.position !== s.pos) return false;
+        if (isLocked(p)) return false;
         var pickedElsewhere = SLOTS.some(function (s2) {
           return s2.id !== s.id && values[s2.id] === p.name;
         });
@@ -444,6 +458,14 @@ DST: </textarea>
     if (!name || !email) { alert("Please enter both your name and your email address."); return; }
     mailto("Playoff Challenge registration",
       "Name: " + name + "\nEmail: " + email + "\n\nPlease register me for the NFL Playoff Fantasy Challenge.");
+  });
+
+  document.getElementById("showLineupBtn").addEventListener("click", function () {
+    var name = document.getElementById("pickName").value.trim();
+    var round = (data && data.currentRound) || "this round";
+    if (!name) { alert("Enter your name above first, so Luna knows whose lineup to send."); return; }
+    mailto("Playoff Challenge — show my lineup",
+      "Name: " + name + "\nRound: " + round + "\n\nPlease send me my current lineup for this round, and tell me which of my players have locked.");
   });
 
   document.getElementById("pickBtn").addEventListener("click", function () {

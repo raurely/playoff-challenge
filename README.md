@@ -94,9 +94,11 @@ Field notes:
   points so far; `live: true` badges the row LIVE while the game is in
   progress.
 - `pool` — every player available for the current round (their team has a
-  game in the round and is not eliminated), as `{name, position, team}`.
-  The submit-picks form builds its dropdowns from this list; if `pool` is
-  missing or empty, the form falls back to a free-text box.
+  game in the round and is not eliminated), as `{name, position, team,
+  starts}`, where `starts` is the player's game start time (ISO 8601).
+  The submit-picks form builds its dropdowns from this list and removes
+  a player once he is within 5 minutes of kickoff (the lock rule); if
+  `pool` is missing or empty, the form falls back to a free-text box.
 - `teamCap` — the current round's per-team cap: `1` in Test Week 1,
   Wild Card, and Divisional; `2` in Test Week 2 and the Conference
   Championships; `null` in the Super Bowl. (The test rounds simulate the
