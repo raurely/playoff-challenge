@@ -147,19 +147,10 @@
   </section>
 
   <section>
-    <h2>Register</h2>
-    <p>New to the challenge? Register with your name and email. Luna (the commissioner&rsquo;s assistant) will confirm your entry by email.</p>
-    <label for="regName">Your name</label>
-    <input type="text" id="regName" autocomplete="name" placeholder="e.g. Ron Aurely">
-    <label for="regEmail">Email address</label>
-    <input type="email" id="regEmail" autocomplete="email" placeholder="you@example.com">
-    <button type="button" id="regBtn">Register by email</button>
-  </section>
-
-  <section>
     <h2>Submit Your Picks</h2>
+    <p><strong>No sign-up needed</strong> &mdash; submitting your picks enters you. Your email address is your entry ID: Luna matches every submission to the address it came from, so always submit from the same address. The name you enter is the name that goes on the standings, and your most recent email is the one that counts.</p>
     <p>Pick your lineup for <strong id="picksRoundLabel">this round</strong> from the dropdowns &mdash; 8 starters: QB, 2 RB, 2 WR, TE, K, DST. Remember: once you use a player, he&rsquo;s gone for the rest of the playoffs. <strong>Changing one player later? You don&rsquo;t have to resend your whole lineup</strong> &mdash; fill in just the slot you want to change and submit; only that slot updates.</p>
-    <label for="pickName">Your name (as registered)</label>
+    <label for="pickName">Your name</label>
     <input type="text" id="pickName" autocomplete="name" placeholder="e.g. Ron Aurely">
     <div id="pickSelects" style="display:none">
       <label for="pick-QB">Quarterback</label>
@@ -195,7 +186,7 @@ DST: </textarea>
     <button type="button" id="pickBtn">Submit picks by email</button>
     <p class="note">Your picks stay hidden until each player&rsquo;s game starts. Luna checks them against the one-use, team-limit, and lock rules and confirms by email.</p>
     <h3 style="margin-top:22px">See or change your lineup</h3>
-    <p class="note">Your full lineup is private &mdash; this page only ever shows picks after their games have started, so nobody else can pull yours up here. To see your own, tap the button and send the email <strong>from your registered address</strong>; Luna replies with your current picks and which players have locked. To change your lineup, submit just the slot or slots you want to change from that same address &mdash; only those slots change, and only if the player hasn&rsquo;t locked yet.</p>
+    <p class="note">Your full lineup is private &mdash; this page only ever shows picks after their games have started, so nobody else can pull yours up here. To see your own, tap the button and send the email <strong>from the address you submit your picks from</strong>; Luna replies with your current picks and which players have locked. To change your lineup, submit just the slot or slots you want to change from that same address &mdash; only those slots change, and only if the player hasn&rsquo;t locked yet.</p>
     <button type="button" id="showLineupBtn">Email me my lineup</button>
   </section>
 
@@ -272,7 +263,7 @@ DST: </textarea>
       return (Number(b.total) || 0) - (Number(a.total) || 0);
     });
     if (!standings.length) {
-      sw.innerHTML = '<p class="empty">No entries yet. Register below to get in.</p>';
+      sw.innerHTML = '<p class="empty">No entries yet. Submit your picks below to get in.</p>';
     } else {
       var cols = roundNames.length ? roundNames :
         Object.keys(standings[0].rounds || {});
@@ -452,14 +443,6 @@ DST: </textarea>
       "?subject=" + encodeURIComponent(subject) +
       "&body=" + encodeURIComponent(body);
   }
-
-  document.getElementById("regBtn").addEventListener("click", function () {
-    var name = document.getElementById("regName").value.trim();
-    var email = document.getElementById("regEmail").value.trim();
-    if (!name || !email) { alert("Please enter both your name and your email address."); return; }
-    mailto("Playoff Challenge registration",
-      "Name: " + name + "\nEmail: " + email + "\n\nPlease register me for the NFL Playoff Fantasy Challenge.");
-  });
 
   document.getElementById("showLineupBtn").addEventListener("click", function () {
     var name = document.getElementById("pickName").value.trim();
