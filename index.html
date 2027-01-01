@@ -96,6 +96,10 @@
     margin-left: 6px;
     letter-spacing: 0.5px;
   }
+  .inj-status { font-size: 0.88rem; font-weight: 600; margin: 4px 0 0; }
+  .inj-out { color: #c81e1e; }
+  .inj-doubtful { color: #b45309; }
+  .inj-questionable { color: var(--muted); }
   label { display: block; font-weight: 600; font-size: 0.9rem; margin: 12px 0 4px; }
   input[type="text"], input[type="email"], textarea, select {
     width: 100%;
@@ -178,20 +182,28 @@
     <div id="pickSelects" style="display:none">
       <label for="pick-QB">Quarterback</label>
       <select id="pick-QB"><option value="">&mdash; choose &mdash;</option></select>
+      <p class="inj-status" id="inj-pick-QB" style="display:none"></p>
       <label for="pick-RB1">Running back 1</label>
       <select id="pick-RB1"><option value="">&mdash; choose &mdash;</option></select>
+      <p class="inj-status" id="inj-pick-RB1" style="display:none"></p>
       <label for="pick-RB2">Running back 2</label>
       <select id="pick-RB2"><option value="">&mdash; choose &mdash;</option></select>
+      <p class="inj-status" id="inj-pick-RB2" style="display:none"></p>
       <label for="pick-WR1">Wide receiver 1</label>
       <select id="pick-WR1"><option value="">&mdash; choose &mdash;</option></select>
+      <p class="inj-status" id="inj-pick-WR1" style="display:none"></p>
       <label for="pick-WR2">Wide receiver 2</label>
       <select id="pick-WR2"><option value="">&mdash; choose &mdash;</option></select>
+      <p class="inj-status" id="inj-pick-WR2" style="display:none"></p>
       <label for="pick-TE">Tight end</label>
       <select id="pick-TE"><option value="">&mdash; choose &mdash;</option></select>
+      <p class="inj-status" id="inj-pick-TE" style="display:none"></p>
       <label for="pick-K">Kicker</label>
       <select id="pick-K"><option value="">&mdash; choose &mdash;</option></select>
+      <p class="inj-status" id="inj-pick-K" style="display:none"></p>
       <label for="pick-DST">Defense / special teams</label>
       <select id="pick-DST"><option value="">&mdash; choose &mdash;</option></select>
+      <p class="inj-status" id="inj-pick-DST" style="display:none"></p>
       <div id="capWarn" class="rule-alert" style="display:none" role="alert"></div>
       <p class="note">Players lock 5 minutes before their game starts and come off this list. Already submitted? Just fill in the slot you want to change and submit &mdash; Luna updates that slot and leaves the rest of your lineup exactly as-is.</p>
     </div>
@@ -360,6 +372,8 @@ DST: </textarea>
   var teamCap = null;
   var dropdownMode = false;
   var lockTimer = null;
+  var injuryByName = {};
+  var injuryTimer = null;
 
   function isLocked(p) {
     if (!p || !p.starts) return false;
@@ -381,6 +395,9 @@ DST: </textarea>
     refreshPickState();
     if (lockTimer) clearInterval(lockTimer);
     lockTimer = setInterval(refreshPickState, 60000);
+    loadInjuries();
+    if (injuryTimer) clearInterval(injuryTimer);
+    injuryTimer = setInterval(loadInjuries, 60000);
   }
 
   var ruleViolations = [];
@@ -421,11 +438,34 @@ DST: </textarea>
       eligible.forEach(function (p) {
         var o = document.createElement("option");
         o.value = p.name;
-        o.textContent = p.name + " (" + p.team + ")";
+        o.textContent = p.name + " (" + p.team + ")" + injurySuffix(p.name);
         sel.appendChild(o);
       });
       sel.value = cur;
       sel.disabled = !!(cur && isLocked(poolByName[cur]));
+    });
+    // Injury status line under each dropdown, for the selected player.
+    SLOTS.forEach(function (s) {
+      var line = document.getElementById("inj-" + s.id);
+      if (!line) return;
+      var v = document.getElementById(s.id).value;
+      var tag = v ? injuryByName[normName(v)] : null;
+      if (tag === "OUT") {
+        line.textContent = "Out — will not play";
+        line.className = "inj-status inj-out";
+        line.style.display = "block";
+      } else if (tag === "DOUBTFUL") {
+        line.textContent = "Doubtful — unlikely to play";
+        line.className = "inj-status inj-doubtful";
+        line.style.display = "block";
+      } else if (tag === "QUESTIONABLE") {
+        line.textContent = "Questionable — game-time decision";
+        line.className = "inj-status inj-questionable";
+        line.style.display = "block";
+      } else {
+        line.textContent = "";
+        line.style.display = "none";
+      }
     });
     ruleViolations = [];
     var seen = {};
@@ -464,6 +504,43 @@ DST: </textarea>
       box.style.display = "none";
       btn.disabled = false;
     }
+  }
+
+  // ---------- Injury designations (information only) ----------
+  // Fetched from ESPN's public injury report, matched to pool players by
+  // normalized name like the live overlay does. Designated players stay
+  // selectable — the tag is a heads-up, not a lock. Any ESPN failure
+  // leaves the dropdowns exactly as they were.
+  function injuryTag(status) {
+    var st = String(status == null ? "" : status).toLowerCase();
+    if (st.indexOf("doubtful") >= 0) return "DOUBTFUL";
+    if (st.indexOf("questionable") >= 0) return "QUESTIONABLE";
+    if (st.indexOf("injured reserve") >= 0 || /^out\b/.test(st)) return "OUT";
+    return null;
+  }
+
+  function parseInjuries(resp) {
+    var map = {};
+    ((resp && resp.injuries) || []).forEach(function (team) {
+      (team.injuries || []).forEach(function (inj) {
+        var nm = normName(inj.athlete && inj.athlete.displayName);
+        var tag = injuryTag(inj.status);
+        if (nm && tag) map[nm] = tag;
+      });
+    });
+    return map;
+  }
+
+  function injurySuffix(name) {
+    var tag = injuryByName[normName(name)];
+    return tag ? " — " + tag : "";
+  }
+
+  function loadInjuries() {
+    fetchJson(ESPN_BASE + "/injuries").then(function (resp) {
+      injuryByName = parseInjuries(resp);
+      if (dropdownMode) refreshPickState();
+    }).catch(function () {});
   }
 
   function mailto(subject, body) {
