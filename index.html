@@ -406,6 +406,7 @@ DST: </textarea>
         sel.appendChild(o);
       });
       sel.value = cur;
+      sel.disabled = !!(cur && isLocked(poolByName[cur]));
     });
     ruleViolations = [];
     var seen = {};
