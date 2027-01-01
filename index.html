@@ -142,6 +142,7 @@
   <section id="lineupsSection">
     <h2 id="lineupsHeading">This Round&rsquo;s Lineups</h2>
     <div id="lineupsWrap"><p class="empty">Loading&hellip;</p></div>
+    <p class="note" id="liveNote" style="display:none">Live points update automatically from ESPN about once a minute during games. Points from a game in progress &mdash; or one that just ended &mdash; are unofficial until Luna confirms the official scores.</p>
     <p class="note">Picks reveal as each player&rsquo;s game kicks off.</p>
   </section>
 
@@ -304,10 +305,11 @@ DST: </textarea>
           total += Number(p.points) || 0;
           out += "<tr><td>" + esc(p.slot) + "</td><td>" + esc(p.player) +
                  (p.live ? '<span class="live-badge">LIVE</span>' : "") +
-                 "</td><td>" + esc(p.team) + '</td><td class="num">' +
-                 fmt(p.points) + "</td></tr>";
+                 "</td><td>" + esc(p.team) + '</td><td class="num pts" data-pname="' +
+                 esc(p.player) + '" data-pteam="' + esc(p.team) + '" data-pslot="' +
+                 esc(p.slot) + '">' + fmt(p.points) + "</td></tr>";
         });
-        out += '<tr class="total-row"><td colspan="3">Total</td><td class="num">' +
+        out += '<tr class="total-row"><td colspan="3">Total</td><td class="num ltotal">' +
                fmt(total) + "</td></tr>";
         out += "</tbody></table></div>";
       });
@@ -476,12 +478,304 @@ DST: </textarea>
 
   fetch("./data.json", { cache: "no-store" })
     .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-    .then(render)
+    .then(function (d) { render(d); startOverlay(); })
     .catch(function () {
       document.getElementById("standingsWrap").innerHTML =
         '<p class="empty">Could not load the latest data. Please try again in a bit.</p>';
       document.getElementById("lineupsWrap").innerHTML = "";
     });
+
+  // ---------- Live overlay: unofficial points straight from ESPN ----------
+  // data.json is the official record. While games are in progress — and
+  // until the official publish catches up after a final — this overlay
+  // computes points in the browser from ESPN box scores so the page
+  // feels live. Any ESPN failure leaves the published numbers untouched,
+  // and a fresher data.json always replaces overlay numbers.
+  var ESPN_BASE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
+  var overlayTimer = null;
+
+  function normName(s) {
+    return String(s == null ? "" : s).toLowerCase()
+      .replace(/['’.]/g, "")
+      .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function espnTeam(t) { return t === "WAS" ? "WSH" : t; }
+
+  function statVal(athlete, cat, key) {
+    var keys = cat.keys || [];
+    var i = keys.indexOf(key);
+    if (i < 0 || !athlete.stats || athlete.stats[i] == null) return 0;
+    var v = parseFloat(String(athlete.stats[i]).split("/")[0]);
+    return isNaN(v) ? 0 : v;
+  }
+
+  function computeOverlay(summary) {
+    var ptsOf = {};    // normName -> points
+    var teamOf = {};   // normName -> ESPN team abbr
+    var dst = {};      // ESPN team abbr -> points
+    function addPts(nm, team, delta) {
+      if (!nm) return;
+      ptsOf[nm] = (ptsOf[nm] || 0) + delta;
+      if (team) teamOf[nm] = team;
+    }
+    var bs = summary.boxscore || {};
+    (bs.players || []).forEach(function (grp) {
+      var abbr = grp.team && grp.team.abbreviation;
+      (grp.statistics || []).forEach(function (cat) {
+        (cat.athletes || []).forEach(function (a) {
+          var nm = normName(a.athlete && a.athlete.displayName);
+          if (!nm) return;
+          teamOf[nm] = abbr;
+          if (cat.name === "passing") {
+            addPts(nm, abbr, statVal(a, cat, "passingYards") / 25 +
+              statVal(a, cat, "passingTouchdowns") * 4 -
+              statVal(a, cat, "interceptions") * 2);
+          } else if (cat.name === "rushing") {
+            addPts(nm, abbr, statVal(a, cat, "rushingYards") / 10 +
+              statVal(a, cat, "rushingTouchdowns") * 6);
+          } else if (cat.name === "receiving") {
+            addPts(nm, abbr, statVal(a, cat, "receptions") +
+              statVal(a, cat, "receivingYards") / 10 +
+              statVal(a, cat, "receivingTouchdowns") * 6);
+          } else if (cat.name === "fumbles") {
+            addPts(nm, abbr, -statVal(a, cat, "fumblesLost") * 2);
+          } else if (cat.name === "kicking") {
+            addPts(nm, abbr, statVal(a, cat, "extraPointsMade/extraPointAttempts"));
+          }
+        });
+      });
+    });
+
+    // Defensive aggregates per team, from athlete categories
+    var defAgg = {};
+    (bs.players || []).forEach(function (grp) {
+      var abbr = grp.team && grp.team.abbreviation;
+      var agg = defAgg[abbr] || (defAgg[abbr] = { sacks: 0, ints: 0, fumRec: 0 });
+      (grp.statistics || []).forEach(function (cat) {
+        (cat.athletes || []).forEach(function (a) {
+          if (cat.name === "defensive") agg.sacks += statVal(a, cat, "sacks");
+          else if (cat.name === "interceptions") agg.ints += statVal(a, cat, "interceptions");
+          else if (cat.name === "fumbles") agg.fumRec += statVal(a, cat, "fumblesRecovered");
+        });
+      });
+    });
+
+    var comp = (((summary.header || {}).competitions || [])[0] || {}).competitors || [];
+    var scoreOf = {};
+    comp.forEach(function (c) { scoreOf[c.team.abbreviation] = parseFloat(c.score) || 0; });
+    var teamStats = {};
+    (bs.teams || []).forEach(function (t) {
+      var m = {};
+      (t.statistics || []).forEach(function (s) { m[s.name] = s.displayValue; });
+      teamStats[t.team.abbreviation] = m;
+    });
+
+    // Names the overlay may credit on text-parsed plays: anyone with a
+    // stat line, plus every revealed pick.
+    var candidates = {};
+    Object.keys(teamOf).forEach(function (nm) { candidates[nm] = true; });
+    ((data && data.lineups) || []).forEach(function (l) {
+      (l.players || []).forEach(function (p) { candidates[normName(p.player)] = true; });
+    });
+
+    (summary.scoringPlays || []).forEach(function (sp) {
+      var text = sp.text || "";
+      var type = (sp.type && sp.type.text) || "";
+      var abbr = sp.team && sp.team.abbreviation;
+      if (/field goal/i.test(type)) {
+        var m = text.match(/^(.+?)\s+(\d+)\s+Yd/i);
+        if (m) {
+          var dist = parseInt(m[2], 10);
+          addPts(normName(m[1]), abbr, dist >= 50 ? 5 : dist >= 40 ? 4 : 3);
+        }
+      }
+      if (/two-point/i.test(type)) {
+        var low = " " + normName(text) + " ";
+        var found = Object.keys(candidates).filter(function (nm) {
+          return low.indexOf(" " + nm + " ") >= 0 || low.indexOf(" " + nm + "(") >= 0;
+        });
+        var scorer = null;
+        if (found.length === 1) {
+          scorer = found[0];
+        } else if (found.length > 1) {
+          var pm = text.match(/pass from (.+?)(\)|$)/i);
+          var passer = pm ? normName(pm[1]) : null;
+          found.forEach(function (nm) { if (nm !== passer) scorer = nm; });
+          if (!scorer) scorer = found[0];
+        }
+        if (scorer) addPts(scorer, null, 2);
+      }
+      if (/safety/i.test(type) && abbr) {
+        dst[abbr] = (dst[abbr] || 0) + 2;
+      }
+    });
+
+    // Missed field goals (-1 each) from drive plays
+    var drives = [];
+    if (summary.drives) {
+      drives = drives.concat(summary.drives.previous || []);
+      if (summary.drives.current) drives.push(summary.drives.current);
+    }
+    drives.forEach(function (drv) {
+      (drv.plays || []).forEach(function (pl) {
+        var t = (pl.type && pl.type.text) || "";
+        var txt = pl.text || "";
+        if (/field goal/i.test(t) && /miss/i.test(txt)) {
+          var m = txt.match(/^(.+?)\s+(\d+)\s+Yd/i);
+          if (m) addPts(normName(m[1]), null, -1);
+        }
+      });
+    });
+
+    Object.keys(scoreOf).forEach(function (abbr) {
+      var opps = Object.keys(scoreOf).filter(function (x) { return x !== abbr; });
+      if (!opps.length) return;
+      var allowed = scoreOf[opps[0]];
+      var agg = defAgg[abbr] || { sacks: 0, ints: 0, fumRec: 0 };
+      var defTd = parseFloat((teamStats[abbr] || {}).defensiveTouchdowns) || 0;
+      var pa = allowed === 0 ? 10 : allowed <= 6 ? 7 : allowed <= 13 ? 4 :
+               allowed <= 20 ? 1 : allowed <= 27 ? 0 : allowed <= 34 ? -1 : -4;
+      dst[abbr] = (dst[abbr] || 0) + agg.sacks + agg.ints * 2 + agg.fumRec * 2 + defTd * 6 + pa;
+    });
+
+    var players = {};
+    Object.keys(ptsOf).forEach(function (nm) {
+      players[nm] = { pts: ptsOf[nm], team: teamOf[nm] || null };
+    });
+    return { players: players, dst: dst };
+  }
+
+  function fetchJson(url) {
+    return fetch(url, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function nyDateStr(offsetDays) {
+    var t = new Date(Date.now() + offsetDays * 86400000);
+    var parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(t);
+    var m = {};
+    parts.forEach(function (p) { m[p.type] = p.value; });
+    return m.year + m.month + m.day;
+  }
+
+  function revealedTeams() {
+    var teams = {};
+    ((data && data.lineups) || []).forEach(function (l) {
+      if (data.currentRound && l.round !== data.currentRound) return;
+      (l.players || []).forEach(function (p) { teams[p.team] = true; });
+    });
+    return Object.keys(teams);
+  }
+
+  function updateCells(playersMap, dstMap, stateByTeam) {
+    var anyLive = false;
+    Array.prototype.forEach.call(document.querySelectorAll(".pts"), function (cell) {
+      var team = cell.getAttribute("data-pteam");
+      var slot = cell.getAttribute("data-pslot");
+      var eTeam = espnTeam(team);
+      var val = null;
+      if (slot === "DST") {
+        if (dstMap[eTeam] != null) val = dstMap[eTeam];
+      } else {
+        var entry = playersMap[normName(cell.getAttribute("data-pname"))];
+        if (entry && (!entry.team || entry.team === eTeam)) val = entry.pts;
+      }
+      if (val == null) return;
+      cell.textContent = fmt(val);
+      var row = cell.parentNode;
+      var nameCell = row.children[1];
+      var badge = null;
+      Array.prototype.forEach.call(nameCell.children, function (n) {
+        if (n.className === "live-badge") badge = n;
+      });
+      var st = stateByTeam[eTeam];
+      if (st === "in") {
+        anyLive = true;
+        if (!badge) {
+          var s = document.createElement("span");
+          s.className = "live-badge";
+          s.textContent = "LIVE";
+          nameCell.appendChild(s);
+        }
+      } else if (badge && st === "post") {
+        nameCell.removeChild(badge);
+      }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".ltotal"), function (tc) {
+      var table = tc;
+      while (table && table.tagName !== "TABLE") table = table.parentNode;
+      if (!table) return;
+      var sum = 0;
+      Array.prototype.forEach.call(table.querySelectorAll(".pts"), function (c) {
+        var v = parseFloat(c.textContent);
+        if (!isNaN(v)) sum += v;
+      });
+      tc.textContent = fmt(sum);
+    });
+    return anyLive;
+  }
+
+  function scheduleOverlay(ms) {
+    if (overlayTimer) clearTimeout(overlayTimer);
+    if (ms > 0) overlayTimer = setTimeout(overlayCycle, ms);
+  }
+
+  function overlayCycle() {
+    if (!data) return;
+    fetchJson("./data.json").then(function (fresh) {
+      if (fresh && fresh.lastUpdated !== data.lastUpdated) render(fresh);
+    }).catch(function () {}).then(function () {
+      var teams = revealedTeams();
+      if (!teams.length) { scheduleOverlay(0); return; }
+      var urls = [ESPN_BASE + "/scoreboard",
+                  ESPN_BASE + "/scoreboard?dates=" + nyDateStr(0),
+                  ESPN_BASE + "/scoreboard?dates=" + nyDateStr(-1)];
+      Promise.all(urls.map(function (u) {
+        return fetchJson(u).catch(function () { return null; });
+      })).then(function (boards) {
+        var events = {};
+        boards.forEach(function (b) {
+          ((b && b.events) || []).forEach(function (e) { events[e.id] = e; });
+        });
+        var targets = [];
+        Object.keys(events).forEach(function (id) {
+          var comp = (events[id].competitions || [])[0];
+          if (!comp) return;
+          var state = comp.status && comp.status.type && comp.status.type.state;
+          if (state !== "in" && state !== "post") return;
+          var abbrs = (comp.competitors || []).map(function (c) { return c.team.abbreviation; });
+          var hit = teams.some(function (t) { return abbrs.indexOf(espnTeam(t)) >= 0; });
+          if (hit) targets.push({ id: id, state: state, abbrs: abbrs });
+        });
+        if (!targets.length) { scheduleOverlay(300000); return; }
+        return Promise.all(targets.map(function (t) {
+          return fetchJson(ESPN_BASE + "/summary?event=" + t.id)
+            .then(function (s) { return { t: t, pts: computeOverlay(s) }; })
+            .catch(function () { return null; });
+        })).then(function (done) {
+          var playersMap = {}, dstMap = {}, stateByTeam = {};
+          (done || []).forEach(function (r) {
+            if (!r) return;
+            Object.keys(r.pts.players).forEach(function (k) { playersMap[k] = r.pts.players[k]; });
+            Object.keys(r.pts.dst).forEach(function (k) { dstMap[k] = r.pts.dst[k]; });
+            r.t.abbrs.forEach(function (a) { stateByTeam[a] = r.t.state; });
+          });
+          var anyLive = updateCells(playersMap, dstMap, stateByTeam);
+          document.getElementById("liveNote").style.display = "block";
+          scheduleOverlay(anyLive ? 45000 : 300000);
+        });
+      });
+    });
+  }
+
+  function startOverlay() { overlayCycle(); }
 })();
 </script>
 </body>

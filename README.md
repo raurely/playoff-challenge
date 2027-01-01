@@ -39,6 +39,12 @@ in the Muse space and publishes only what's public into `data.json`.
 - A pick only appears in `data.json` **after that player's game has kicked
   off** — Luna enforces the hidden-picks rule before publishing, so the
   public file never contains a secret pick.
+- **Live overlay:** while games are in progress, the page itself fetches
+  ESPN box scores about once a minute and recomputes points for revealed
+  players in the browser, so live (and just-finished) points appear
+  within about a minute instead of waiting for the next publish. Those
+  numbers are unofficial — a fresher `data.json` always replaces them,
+  and Luna's confirmed scores are the official record.
 - When the playoffs start, Luna resets the data: `phase` becomes
   `"playoffs"`, the test rounds are replaced with the four playoff rounds,
   and the TEST MODE banner disappears from the page.
