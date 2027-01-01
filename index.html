@@ -158,7 +158,7 @@
 
   <section>
     <h2>Submit Your Picks</h2>
-    <p>Pick your lineup for <strong id="picksRoundLabel">this round</strong> from the dropdowns &mdash; 8 starters: QB, 2 RB, 2 WR, TE, K, DST. Remember: once you use a player, he&rsquo;s gone for the rest of the playoffs.</p>
+    <p>Pick your lineup for <strong id="picksRoundLabel">this round</strong> from the dropdowns &mdash; 8 starters: QB, 2 RB, 2 WR, TE, K, DST. Remember: once you use a player, he&rsquo;s gone for the rest of the playoffs. <strong>Changing one player later? You don&rsquo;t have to resend your whole lineup</strong> &mdash; fill in just the slot you want to change and submit; only that slot updates.</p>
     <label for="pickName">Your name (as registered)</label>
     <input type="text" id="pickName" autocomplete="name" placeholder="e.g. Ron Aurely">
     <div id="pickSelects" style="display:none">
@@ -179,7 +179,7 @@
       <label for="pick-DST">Defense / special teams</label>
       <select id="pick-DST"><option value="">&mdash; choose &mdash;</option></select>
       <div id="capWarn" class="rule-alert" style="display:none" role="alert"></div>
-      <p class="note">Players lock 5 minutes before their game starts and come off this list. Already submitted? Sending a new lineup from your registered email replaces your old one &mdash; but only for players who haven&rsquo;t locked yet.</p>
+      <p class="note">Players lock 5 minutes before their game starts and come off this list. Already submitted? Just fill in the slot you want to change and submit &mdash; Luna updates that slot and leaves the rest of your lineup exactly as-is.</p>
     </div>
     <div id="pickFallback">
     <label for="pickList">Your picks</label>
@@ -195,7 +195,7 @@ DST: </textarea>
     <button type="button" id="pickBtn">Submit picks by email</button>
     <p class="note">Your picks stay hidden until each player&rsquo;s game starts. Luna checks them against the one-use, team-limit, and lock rules and confirms by email.</p>
     <h3 style="margin-top:22px">See or change your lineup</h3>
-    <p class="note">Your full lineup is private &mdash; this page only ever shows picks after their games have started, so nobody else can pull yours up here. To see your own, tap the button and send the email <strong>from your registered address</strong>; Luna replies with your current picks and which players have locked. To change your lineup, submit a new one above from that same address &mdash; it replaces your old lineup for every player who hasn&rsquo;t locked.</p>
+    <p class="note">Your full lineup is private &mdash; this page only ever shows picks after their games have started, so nobody else can pull yours up here. To see your own, tap the button and send the email <strong>from your registered address</strong>; Luna replies with your current picks and which players have locked. To change your lineup, submit just the slot or slots you want to change from that same address &mdash; only those slots change, and only if the player hasn&rsquo;t locked yet.</p>
     <button type="button" id="showLineupBtn">Email me my lineup</button>
   </section>
 
@@ -484,12 +484,16 @@ DST: </textarea>
         if (!v) { missing.push(s.slot); }
         else { lines.push(s.slot + ": " + v + " (" + poolByName[v].team + ")"); }
       });
-      if (missing.length) {
-        alert("Please choose all 8 starters — still missing: " + missing.join(", ") + ".");
+      if (!lines.length) {
+        alert("Choose at least one player first. You can submit just the one slot you're changing — the rest of your lineup stays as-is.");
         return;
       }
+      var intro = "My picks:";
+      if (missing.length) {
+        intro = "PARTIAL UPDATE — please change only the slots listed below and leave the rest of my lineup as-is:";
+      }
       mailto("Playoff Challenge picks",
-        "Name: " + name + "\nRound: " + round + "\n\nMy picks:\n" + lines.join("\n"));
+        "Name: " + name + "\nRound: " + round + "\n\n" + intro + "\n" + lines.join("\n"));
       return;
     }
     var picks = document.getElementById("pickList").value.trim();
