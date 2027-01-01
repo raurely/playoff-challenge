@@ -145,7 +145,7 @@
 
   <section>
     <h2>Submit Your Picks</h2>
-    <p>Enter your lineup for <strong id="picksRoundLabel">this round</strong> &mdash; one pick per line, like the examples in the box. You need 9 starters: QB, 2 RB, 2 WR, TE, FLEX, K, DST. Remember: once you use a player, he&rsquo;s gone for the rest of the playoffs.</p>
+    <p>Enter your lineup for <strong id="picksRoundLabel">this round</strong> &mdash; one pick per line, like the examples in the box. You need 8 starters: QB, 2 RB, 2 WR, TE, K, DST. Remember: once you use a player, he&rsquo;s gone for the rest of the playoffs.</p>
     <label for="pickName">Your name (as registered)</label>
     <input type="text" id="pickName" autocomplete="name" placeholder="e.g. Ron Aurely">
     <label for="pickList">Your picks</label>
@@ -155,11 +155,10 @@ RB:
 WR: 
 WR: 
 TE: 
-FLEX: 
 K: 
 DST: </textarea>
     <button type="button" id="pickBtn">Submit picks by email</button>
-    <p class="note">Your picks stay hidden until each player&rsquo;s game starts. Luna checks them against the one-use and one-per-team rules and confirms by email.</p>
+    <p class="note">Your picks stay hidden until each player&rsquo;s game starts. Luna checks them against the one-use and team-limit rules and confirms by email.</p>
   </section>
 
   <section>
@@ -167,9 +166,9 @@ DST: </textarea>
     <div class="rules-grid">
       <h3>The game</h3>
       <ul>
-        <li>Every round (Wild Card, Divisional, Conference Championships, Super Bowl) you set a fresh 9-man lineup: <strong>1 QB, 2 RB, 2 WR, 1 TE, 1 FLEX (RB/WR/TE), 1 K, 1 DST</strong>.</li>
+        <li>Every round (Wild Card, Divisional, Conference Championships, Super Bowl) you set a fresh 8-man lineup: <strong>1 QB, 2 RB, 2 WR, 1 TE, 1 K, 1 DST</strong>.</li>
         <li><strong>Use &rsquo;em once:</strong> a player you start in any round can never be started again. Burned is burned.</li>
-        <li><strong>One per team, early rounds:</strong> in the Wild Card and Divisional rounds (and in both test weeks), all 9 starters must come from different teams &mdash; no two players from the same team, kickers and defenses included. From the Conference Championships on, stacking teammates is allowed. The one-use rule applies either way.</li>
+        <li><strong>Team limits:</strong> Wild Card and Divisional (and both test weeks) &mdash; at most <strong>one player per team</strong>, kickers and defenses included, so your 8 starters come from 8 different teams. Conference Championships &mdash; up to <strong>two per team</strong>. Super Bowl &mdash; <strong>no limit</strong>. The one-use rule applies in every round.</li>
         <li>Players on eliminated teams are out of the pool for later rounds.</li>
         <li>Most total points across all four rounds wins.</li>
       </ul>
