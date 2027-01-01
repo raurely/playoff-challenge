@@ -330,26 +330,18 @@ DST: </textarea>
     { id: "pick-DST", slot: "DST", pos: "DST" }
   ];
   var poolByName = {};
+  var fullPool = [];
   var teamCap = null;
   var dropdownMode = false;
 
   function buildPickSelects(pool, cap) {
     dropdownMode = true;
     teamCap = (cap === 1 || cap === 2) ? cap : null;
+    fullPool = pool;
     poolByName = {};
     pool.forEach(function (p) { poolByName[p.name] = p; });
     SLOTS.forEach(function (s) {
-      var sel = document.getElementById(s.id);
-      sel.innerHTML = '<option value="">&mdash; choose &mdash;</option>';
-      pool.filter(function (p) { return p.position === s.pos; })
-        .sort(function (a, b) { return a.name < b.name ? -1 : 1; })
-        .forEach(function (p) {
-          var o = document.createElement("option");
-          o.value = p.name;
-          o.textContent = p.name + " (" + p.team + ")";
-          sel.appendChild(o);
-        });
-      sel.addEventListener("change", refreshPickState);
+      document.getElementById(s.id).addEventListener("change", refreshPickState);
     });
     document.getElementById("pickSelects").style.display = "block";
     document.getElementById("pickFallback").style.display = "none";
@@ -359,14 +351,44 @@ DST: </textarea>
   var ruleViolations = [];
 
   function refreshPickState() {
-    [["pick-RB1", "pick-RB2"], ["pick-WR1", "pick-WR2"]].forEach(function (pair) {
-      pair.forEach(function (id, i) {
-        var sel = document.getElementById(id);
-        var other = document.getElementById(pair[1 - i]).value;
-        Array.prototype.forEach.call(sel.options, function (o) {
-          o.disabled = !!o.value && o.value === other;
-        });
+    // Rebuild every dropdown, hiding players who are no longer eligible:
+    // anyone already picked in another slot, and — while the round has a
+    // team cap — players whose team is already at the cap among the other
+    // slots. A slot always keeps its own current pick in its list.
+    var values = {};
+    SLOTS.forEach(function (s) { values[s.id] = document.getElementById(s.id).value; });
+    SLOTS.forEach(function (s) {
+      var sel = document.getElementById(s.id);
+      var cur = values[s.id];
+      var othersByTeam = {};
+      SLOTS.forEach(function (s2) {
+        if (s2.id === s.id) return;
+        var v = values[s2.id];
+        if (v && poolByName[v]) {
+          othersByTeam[poolByName[v].team] = (othersByTeam[poolByName[v].team] || 0) + 1;
+        }
       });
+      var eligible = fullPool.filter(function (p) {
+        if (p.position !== s.pos) return false;
+        var pickedElsewhere = SLOTS.some(function (s2) {
+          return s2.id !== s.id && values[s2.id] === p.name;
+        });
+        if (pickedElsewhere) return false;
+        if (teamCap && (othersByTeam[p.team] || 0) >= teamCap) return false;
+        return true;
+      });
+      if (cur && poolByName[cur] && !eligible.some(function (p) { return p.name === cur; })) {
+        eligible.push(poolByName[cur]);
+      }
+      eligible.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+      sel.innerHTML = '<option value="">&mdash; choose &mdash;</option>';
+      eligible.forEach(function (p) {
+        var o = document.createElement("option");
+        o.value = p.name;
+        o.textContent = p.name + " (" + p.team + ")";
+        sel.appendChild(o);
+      });
+      sel.value = cur;
     });
     ruleViolations = [];
     var seen = {};
