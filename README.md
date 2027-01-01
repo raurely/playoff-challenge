@@ -91,9 +91,13 @@ Field notes:
   game in the round and is not eliminated), as `{name, position, team}`.
   The submit-picks form builds its dropdowns from this list; if `pool` is
   missing or empty, the form falls back to a free-text box.
-- `teamCap` — the current round's per-team cap: `1` in the test rounds,
-  Wild Card, and Divisional; `2` in the Conference Championships; `null`
-  in the Super Bowl. The form warns (but does not block) when a selection
+- `teamCap` — the current round's per-team cap: `1` in Test Week 1,
+  Wild Card, and Divisional; `2` in Test Week 2 and the Conference
+  Championships; `null` in the Super Bowl. (The test rounds simulate the
+  late rounds: Test Week 1 plays by Divisional rules, Test Week 2 by
+  Conference rules, and both use only the 14 projected playoff teams —
+  in the space, the other 18 teams are marked eliminated for the test
+  phase, which is also what keeps them out of `pool`.) The form warns (but does not block) when a selection
   breaks the cap; Luna enforces it for real when entering the picks.
 - Valid slots: `QB`, `RB`, `WR`, `TE`, `K`, `DST` (8 starters:
   QB, 2 RB, 2 WR, TE, K, DST). There is no FLEX.
