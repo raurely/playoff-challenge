@@ -102,6 +102,18 @@
     width: 100%;
   }
   button:hover { background: var(--navy-light); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .rule-alert {
+    background: #ff2d2d;
+    border: 3px solid #8b0000;
+    border-radius: 8px;
+    color: #000;
+    font-weight: 800;
+    font-size: 1.08rem;
+    line-height: 1.45;
+    padding: 14px 16px;
+    margin-top: 14px;
+  }
   ul { padding-left: 20px; }
   li { margin-bottom: 4px; }
   .rules-grid { font-size: 0.94rem; }
@@ -165,7 +177,7 @@
       <select id="pick-K"><option value="">&mdash; choose &mdash;</option></select>
       <label for="pick-DST">Defense / special teams</label>
       <select id="pick-DST"><option value="">&mdash; choose &mdash;</option></select>
-      <p class="note" id="capWarn" style="display:none"></p>
+      <div id="capWarn" class="rule-alert" style="display:none" role="alert"></div>
     </div>
     <div id="pickFallback">
     <label for="pickList">Your picks</label>
@@ -344,6 +356,8 @@ DST: </textarea>
     refreshPickState();
   }
 
+  var ruleViolations = [];
+
   function refreshPickState() {
     [["pick-RB1", "pick-RB2"], ["pick-WR1", "pick-WR2"]].forEach(function (pair) {
       pair.forEach(function (id, i) {
@@ -354,7 +368,17 @@ DST: </textarea>
         });
       });
     });
-    var warn = document.getElementById("capWarn");
+    ruleViolations = [];
+    var seen = {};
+    SLOTS.forEach(function (s) {
+      var v = document.getElementById(s.id).value;
+      if (v) {
+        if (seen[v]) {
+          ruleViolations.push(v + " is picked twice — one player can only fill one slot.");
+        }
+        seen[v] = true;
+      }
+    });
     if (teamCap) {
       var counts = {};
       SLOTS.forEach(function (s) {
@@ -363,16 +387,23 @@ DST: </textarea>
           counts[poolByName[v].team] = (counts[poolByName[v].team] || 0) + 1;
         }
       });
-      var over = Object.keys(counts).filter(function (t) { return counts[t] > teamCap; });
-      if (over.length) {
-        warn.textContent = "Heads up: this round allows at most " + teamCap +
-          (teamCap === 1 ? " player" : " players") + " per team — you have " +
-          over.map(function (t) { return counts[t] + " from " + t; }).join(", ") +
-          ". Luna will ask you to change the extras before your lineup counts.";
-        warn.style.display = "block";
-      } else {
-        warn.style.display = "none";
-      }
+      Object.keys(counts).forEach(function (t) {
+        if (counts[t] > teamCap) {
+          ruleViolations.push("Too many players from " + t + ": this round allows at most " +
+            teamCap + (teamCap === 1 ? " player" : " players") + " per team, and you have " +
+            counts[t] + ". Change the extras to submit.");
+        }
+      });
+    }
+    var box = document.getElementById("capWarn");
+    var btn = document.getElementById("pickBtn");
+    if (ruleViolations.length) {
+      box.innerHTML = ruleViolations.map(esc).join("<br>");
+      box.style.display = "block";
+      btn.disabled = true;
+    } else {
+      box.style.display = "none";
+      btn.disabled = false;
     }
   }
 
@@ -395,6 +426,10 @@ DST: </textarea>
     var round = (data && data.currentRound) || "this round";
     if (!name) { alert("Please enter your name."); return; }
     if (dropdownMode) {
+      if (ruleViolations.length) {
+        alert("Your lineup breaks the rules — see the red box above the button and fix it first.");
+        return;
+      }
       var lines = [];
       var missing = [];
       SLOTS.forEach(function (s) {
