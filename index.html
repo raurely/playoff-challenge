@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NFL Playoff Fantasy Challenge</title>
+<style>
+  :root {
+    --navy: #0b1f3a;
+    --navy-light: #14315c;
+    --gold: #f2b705;
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #1a2332;
+    --muted: #5b6b82;
+    --border: #d9e0ea;
+    --green: #177245;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-light) 100%);
+    color: #fff;
+    padding: 28px 16px 22px;
+    text-align: center;
+    border-bottom: 4px solid var(--gold);
+  }
+  header h1 { font-size: 1.7rem; letter-spacing: 0.5px; }
+  header p { color: #c8d4e6; margin-top: 4px; font-size: 0.95rem; }
+  .test-banner {
+    display: none;
+    background: var(--gold);
+    color: #231a00;
+    text-align: center;
+    font-weight: 700;
+    padding: 10px 12px;
+    font-size: 0.95rem;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 14px 40px; }
+  section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 18px 20px;
+    margin-bottom: 18px;
+  }
+  h2 {
+    font-size: 1.15rem;
+    color: var(--navy);
+    border-bottom: 2px solid var(--gold);
+    padding-bottom: 6px;
+    margin-bottom: 12px;
+  }
+  h3 { font-size: 1rem; color: var(--navy); margin: 14px 0 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  th, td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: var(--navy); color: #fff; font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  tr.total-row td { font-weight: 700; }
+  .empty { color: var(--muted); font-style: italic; padding: 8px 0; }
+  .note { color: var(--muted); font-size: 0.88rem; margin-top: 8px; }
+  .lineup { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .lineup h3 { margin-top: 0; }
+  .live-badge {
+    display: inline-block;
+    background: #c81e1e;
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    vertical-align: middle;
+    margin-left: 6px;
+    letter-spacing: 0.5px;
+  }
+  label { display: block; font-weight: 600; font-size: 0.9rem; margin: 12px 0 4px; }
+  input[type="text"], input[type="email"], textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 1rem;
+    font-family: inherit;
+    background: #fff;
+  }
+  textarea { min-height: 150px; resize: vertical; }
+  button {
+    margin-top: 14px;
+    background: var(--navy);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 11px 20px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+  }
+  button:hover { background: var(--navy-light); }
+  ul { padding-left: 20px; }
+  li { margin-bottom: 4px; }
+  .rules-grid { font-size: 0.94rem; }
+  footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 0 14px 30px; }
+  @media (min-width: 600px) {
+    button { width: auto; }
+    header h1 { font-size: 2.1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>NFL Playoff Fantasy Challenge</h1>
+  <p>One-and-done playoff fantasy &mdash; pick a lineup every round, use each player only once.</p>
+</header>
+<div class="test-banner" id="testBanner">TEST MODE &mdash; We are practicing on the last two weeks of the regular season. Everything resets before the playoffs.</div>
+
+<main>
+
+  <section id="standingsSection">
+    <h2>Standings</h2>
+    <div id="standingsWrap"><p class="empty">Loading&hellip;</p></div>
+  </section>
+
+  <section id="lineupsSection">
+    <h2 id="lineupsHeading">This Round&rsquo;s Lineups</h2>
+    <div id="lineupsWrap"><p class="empty">Loading&hellip;</p></div>
+    <p class="note">Picks reveal as each player&rsquo;s game kicks off.</p>
+  </section>
+
+  <section>
+    <h2>Register</h2>
+    <p>New to the challenge? Register with your name and email. Luna (the commissioner&rsquo;s assistant) will confirm your entry by email.</p>
+    <label for="regName">Your name</label>
+    <input type="text" id="regName" autocomplete="name" placeholder="e.g. Ron Aurely">
+    <label for="regEmail">Email address</label>
+    <input type="email" id="regEmail" autocomplete="email" placeholder="you@example.com">
+    <button type="button" id="regBtn">Register by email</button>
+  </section>
+
+  <section>
+    <h2>Submit Your Picks</h2>
+    <p>Enter your lineup for <strong id="picksRoundLabel">this round</strong> &mdash; one pick per line, like the examples in the box. You need 9 starters: QB, 2 RB, 2 WR, TE, FLEX, K, DST. Remember: once you use a player, he&rsquo;s gone for the rest of the playoffs.</p>
+    <label for="pickName">Your name (as registered)</label>
+    <input type="text" id="pickName" autocomplete="name" placeholder="e.g. Ron Aurely">
+    <label for="pickList">Your picks</label>
+    <textarea id="pickList">QB: 
+RB: 
+RB: 
+WR: 
+WR: 
+TE: 
+FLEX: 
+K: 
+DST: </textarea>
+    <button type="button" id="pickBtn">Submit picks by email</button>
+    <p class="note">Your picks stay hidden until each player&rsquo;s game starts. Luna checks them against the one-use rule and confirms by email.</p>
+  </section>
+
+  <section>
+    <h2>Rules &amp; Scoring</h2>
+    <div class="rules-grid">
+      <h3>The game</h3>
+      <ul>
+        <li>Every round (Wild Card, Divisional, Conference Championships, Super Bowl) you set a fresh 9-man lineup: <strong>1 QB, 2 RB, 2 WR, 1 TE, 1 FLEX (RB/WR/TE), 1 K, 1 DST</strong>.</li>
+        <li><strong>Use &rsquo;em once:</strong> a player you start in any round can never be started again. Burned is burned.</li>
+        <li>Players on eliminated teams are out of the pool for later rounds.</li>
+        <li>Most total points across all four rounds wins.</li>
+      </ul>
+      <h3>Scoring &mdash; full-point PPR</h3>
+      <ul>
+        <li><strong>Receptions:</strong> 1 point each</li>
+        <li><strong>Passing:</strong> 1 pt per 25 yards, 4 pts per TD, &minus;2 per interception</li>
+        <li><strong>Rushing / Receiving:</strong> 1 pt per 10 yards, 6 pts per TD</li>
+        <li><strong>Fumbles lost:</strong> &minus;2</li>
+        <li><strong>2-point conversions:</strong> 2 pts</li>
+        <li><strong>Kicking:</strong> extra point = 1; field goals 3 pts (0&ndash;39 yds), 4 pts (40&ndash;49), 5 pts (50+); missed FG = &minus;1</li>
+        <li><strong>Defense / Special Teams:</strong> sack 1, interception 2, fumble recovery 2, safety 2, defensive/ST touchdown 6, blocked kick 2</li>
+        <li><strong>DST points allowed:</strong> 0 = 10 pts, 1&ndash;6 = 7, 7&ndash;13 = 4, 14&ndash;20 = 1, 21&ndash;27 = 0, 28&ndash;34 = &minus;1, 35+ = &minus;4</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Scores are calculated from ESPN stats. <span id="updatedLine"></span>
+</footer>
+
+<script>
+(function () {
+  var LUNA = "luna-9720@muse.ai";
+  var data = null;
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmt(n) {
+    if (n == null || n === "") return "&ndash;";
+    var v = Number(n);
+    return isNaN(v) ? esc(n) : (Math.round(v * 100) / 100).toString();
+  }
+
+  function render(d) {
+    data = d;
+
+    if (d.phase === "test") {
+      document.getElementById("testBanner").style.display = "block";
+    }
+
+    if (d.lastUpdated) {
+      document.getElementById("updatedLine").textContent = "Last updated " + d.lastUpdated + ".";
+    }
+
+    var roundNames = (d.rounds || []).map(function (r) { return r.name; });
+    if (d.currentRound) {
+      document.getElementById("picksRoundLabel").textContent = d.currentRound;
+      document.getElementById("lineupsHeading").innerHTML =
+        esc(d.currentRound) + " &mdash; Lineups";
+    }
+
+    // ---- Standings ----
+    var sw = document.getElementById("standingsWrap");
+    var standings = (d.standings || []).slice().sort(function (a, b) {
+      return (Number(b.total) || 0) - (Number(a.total) || 0);
+    });
+    if (!standings.length) {
+      sw.innerHTML = '<p class="empty">No entries yet. Register below to get in.</p>';
+    } else {
+      var cols = roundNames.length ? roundNames :
+        Object.keys(standings[0].rounds || {});
+      var html = "<table><thead><tr><th>#</th><th>Entrant</th>";
+      cols.forEach(function (c) { html += '<th class="num">' + esc(c) + "</th>"; });
+      html += '<th class="num">Total</th></tr></thead><tbody>';
+      standings.forEach(function (s, i) {
+        html += "<tr><td>" + (i + 1) + "</td><td>" + esc(s.name) + "</td>";
+        cols.forEach(function (c) {
+          var v = s.rounds && s.rounds[c] != null ? s.rounds[c] : 0;
+          html += '<td class="num">' + fmt(v) + "</td>";
+        });
+        html += '<td class="num"><strong>' + fmt(s.total) + "</strong></td></tr>";
+      });
+      html += "</tbody></table>";
+      sw.innerHTML = html;
+    }
+
+    // ---- Lineups (current round only; data.json only ever holds public picks) ----
+    var lw = document.getElementById("lineupsWrap");
+    var lineups = (d.lineups || []).filter(function (l) {
+      return !d.currentRound || l.round === d.currentRound;
+    });
+    if (!lineups.length) {
+      lw.innerHTML = '<p class="empty">No picks to show yet &mdash; lineups appear here as games kick off.</p>';
+    } else {
+      var out = "";
+      lineups.forEach(function (l) {
+        out += '<div class="lineup"><h3>' + esc(l.entrant) + "</h3>";
+        out += "<table><thead><tr><th>Slot</th><th>Player</th><th>Team</th>" +
+               '<th class="num">Points</th></tr></thead><tbody>';
+        var total = 0;
+        (l.players || []).forEach(function (p) {
+          total += Number(p.points) || 0;
+          out += "<tr><td>" + esc(p.slot) + "</td><td>" + esc(p.player) +
+                 (p.live ? '<span class="live-badge">LIVE</span>' : "") +
+                 "</td><td>" + esc(p.team) + '</td><td class="num">' +
+                 fmt(p.points) + "</td></tr>";
+        });
+        out += '<tr class="total-row"><td colspan="3">Total</td><td class="num">' +
+               fmt(total) + "</td></tr>";
+        out += "</tbody></table></div>";
+      });
+      lw.innerHTML = out;
+    }
+  }
+
+  function mailto(subject, body) {
+    window.location.href = "mailto:" + LUNA +
+      "?subject=" + encodeURIComponent(subject) +
+      "&body=" + encodeURIComponent(body);
+  }
+
+  document.getElementById("regBtn").addEventListener("click", function () {
+    var name = document.getElementById("regName").value.trim();
+    var email = document.getElementById("regEmail").value.trim();
+    if (!name || !email) { alert("Please enter both your name and your email address."); return; }
+    mailto("Playoff Challenge registration",
+      "Name: " + name + "\nEmail: " + email + "\n\nPlease register me for the NFL Playoff Fantasy Challenge.");
+  });
+
+  document.getElementById("pickBtn").addEventListener("click", function () {
+    var name = document.getElementById("pickName").value.trim();
+    var picks = document.getElementById("pickList").value.trim();
+    var round = (data && data.currentRound) || "this round";
+    if (!name || !picks) { alert("Please enter your name and your picks."); return; }
+    mailto("Playoff Challenge picks",
+      "Name: " + name + "\nRound: " + round + "\n\nMy picks:\n" + picks);
+  });
+
+  fetch("./data.json", { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(render)
+    .catch(function () {
+      document.getElementById("standingsWrap").innerHTML =
+        '<p class="empty">Could not load the latest data. Please try again in a bit.</p>';
+      document.getElementById("lineupsWrap").innerHTML = "";
+    });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+# NFL Playoff Fantasy Challenge — Public Page
+
+This is the public web page for Ron's NFL Playoff Fantasy Challenge. It's a
+plain static site (no build step): `index.html` reads `data.json` and renders
+the standings, the current round's revealed lineups, the rules, and the
+register / submit-picks email buttons.
+
+Players do **not** need any account to view this page. Registration and pick
+submissions happen by email to Luna (luna-9720@muse.ai) using the buttons on
+the page. Luna keeps the real records (including picks that are still secret)
+in the Muse space and publishes only what's public into `data.json`.
+
+## Setup (one time, ~5 minutes)
+
+1. Go to [github.com](https://github.com) and create a **new public
+   repository** (e.g. name it `playoff-challenge`). Don't add a README or
+   .gitignore — this folder already has what it needs.
+2. Upload these three files to the repo (Add file → Upload files, or push
+   them with git if you prefer):
+   - `index.html`
+   - `data.json`
+   - `README.md`
+3. In the repo, go to **Settings → Pages**.
+4. Under "Build and deployment", set **Source: Deploy from a branch**, then
+   pick branch **main** and folder **/ (root)**, and save.
+5. GitHub gives you the site URL in this format:
+   `https://<your-github-username>.github.io/<repo-name>/`
+   It can take a minute or two to go live the first time. Send that link to
+   the league — that's the page everyone uses.
+
+## How updates flow
+
+- Luna maintains `data.json`. After she enters scores (and during games,
+  roughly every 15 minutes for live scoring), she pushes the updated
+  `data.json` to this repo through the GitHub API.
+- GitHub Pages republishes automatically on every push, and the page
+  re-reads `data.json` on every load (it sends a no-cache request), so
+  players see fresh numbers just by reloading.
+- A pick only appears in `data.json` **after that player's game has kicked
+  off** — Luna enforces the hidden-picks rule before publishing, so the
+  public file never contains a secret pick.
+- When the playoffs start, Luna resets the data: `phase` becomes
+  `"playoffs"`, the test rounds are replaced with the four playoff rounds,
+  and the TEST MODE banner disappears from the page.
+
+## The data.json shape (maintained by Luna)
+
+```json
+{
+  "phase": "test",                 
+  "currentRound": "Test Week 1",
+  "lastUpdated": "2026-12-31",
+  "rounds": [
+    {"name": "Test Week 1", "detail": "NFL Week 17 — Dec 31, 2026 to Jan 4, 2027"},
+    {"name": "Test Week 2", "detail": "NFL Week 18 — Jan 9-10, 2027"}
+  ],
+  "standings": [
+    {"name": "Ron Aurely", "rounds": {"Test Week 1": 87.4, "Test Week 2": 0}, "total": 87.4}
+  ],
+  "lineups": [
+    {
+      "entrant": "Ron Aurely",
+      "round": "Test Week 1",
+      "players": [
+        {"slot": "QB", "player": "Josh Allen", "team": "BUF", "points": 24.6, "live": false}
+      ]
+    }
+  ]
+}
+```
+
+Field notes:
+
+- `phase` — `"test"` shows the TEST MODE banner; anything else hides it.
+- `currentRound` — the round the lineups section and the submit-picks form
+  refer to.
+- `lastUpdated` — shown in the page footer.
+- `rounds` — every round in order; the standings table gets one column per
+  round name.
+- `standings[].rounds` — points keyed by round name (use `0` for rounds not
+  played yet); `total` is the sum across rounds. The page sorts by `total`.
+- `lineups` — one entry per entrant per round, listing only picks that are
+  public (their game has kicked off). `points` is that player's fantasy
+  points so far; `live: true` badges the row LIVE while the game is in
+  progress.
+- Valid slots: `QB`, `RB`, `WR`, `TE`, `FLEX`, `K`, `DST` (9 starters:
+  QB, 2 RB, 2 WR, TE, FLEX, K, DST).
