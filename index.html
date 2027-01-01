@@ -79,7 +79,7 @@
     letter-spacing: 0.5px;
   }
   label { display: block; font-weight: 600; font-size: 0.9rem; margin: 12px 0 4px; }
-  input[type="text"], input[type="email"], textarea {
+  input[type="text"], input[type="email"], textarea, select {
     width: 100%;
     padding: 10px;
     border: 1px solid var(--border);
@@ -145,9 +145,29 @@
 
   <section>
     <h2>Submit Your Picks</h2>
-    <p>Enter your lineup for <strong id="picksRoundLabel">this round</strong> &mdash; one pick per line, like the examples in the box. You need 8 starters: QB, 2 RB, 2 WR, TE, K, DST. Remember: once you use a player, he&rsquo;s gone for the rest of the playoffs.</p>
+    <p>Pick your lineup for <strong id="picksRoundLabel">this round</strong> from the dropdowns &mdash; 8 starters: QB, 2 RB, 2 WR, TE, K, DST. Remember: once you use a player, he&rsquo;s gone for the rest of the playoffs.</p>
     <label for="pickName">Your name (as registered)</label>
     <input type="text" id="pickName" autocomplete="name" placeholder="e.g. Ron Aurely">
+    <div id="pickSelects" style="display:none">
+      <label for="pick-QB">Quarterback</label>
+      <select id="pick-QB"><option value="">&mdash; choose &mdash;</option></select>
+      <label for="pick-RB1">Running back 1</label>
+      <select id="pick-RB1"><option value="">&mdash; choose &mdash;</option></select>
+      <label for="pick-RB2">Running back 2</label>
+      <select id="pick-RB2"><option value="">&mdash; choose &mdash;</option></select>
+      <label for="pick-WR1">Wide receiver 1</label>
+      <select id="pick-WR1"><option value="">&mdash; choose &mdash;</option></select>
+      <label for="pick-WR2">Wide receiver 2</label>
+      <select id="pick-WR2"><option value="">&mdash; choose &mdash;</option></select>
+      <label for="pick-TE">Tight end</label>
+      <select id="pick-TE"><option value="">&mdash; choose &mdash;</option></select>
+      <label for="pick-K">Kicker</label>
+      <select id="pick-K"><option value="">&mdash; choose &mdash;</option></select>
+      <label for="pick-DST">Defense / special teams</label>
+      <select id="pick-DST"><option value="">&mdash; choose &mdash;</option></select>
+      <p class="note" id="capWarn" style="display:none"></p>
+    </div>
+    <div id="pickFallback">
     <label for="pickList">Your picks</label>
     <textarea id="pickList">QB: 
 RB: 
@@ -157,6 +177,7 @@ WR:
 TE: 
 K: 
 DST: </textarea>
+    </div>
     <button type="button" id="pickBtn">Submit picks by email</button>
     <p class="note">Your picks stay hidden until each player&rsquo;s game starts. Luna checks them against the one-use and team-limit rules and confirms by email.</p>
   </section>
@@ -279,6 +300,80 @@ DST: </textarea>
       });
       lw.innerHTML = out;
     }
+
+    // ---- Picks dropdowns (from the published pool) ----
+    if (d.pool && d.pool.length) {
+      buildPickSelects(d.pool, d.teamCap);
+    }
+  }
+
+  var SLOTS = [
+    { id: "pick-QB", slot: "QB", pos: "QB" },
+    { id: "pick-RB1", slot: "RB", pos: "RB" },
+    { id: "pick-RB2", slot: "RB", pos: "RB" },
+    { id: "pick-WR1", slot: "WR", pos: "WR" },
+    { id: "pick-WR2", slot: "WR", pos: "WR" },
+    { id: "pick-TE", slot: "TE", pos: "TE" },
+    { id: "pick-K", slot: "K", pos: "K" },
+    { id: "pick-DST", slot: "DST", pos: "DST" }
+  ];
+  var poolByName = {};
+  var teamCap = null;
+  var dropdownMode = false;
+
+  function buildPickSelects(pool, cap) {
+    dropdownMode = true;
+    teamCap = (cap === 1 || cap === 2) ? cap : null;
+    poolByName = {};
+    pool.forEach(function (p) { poolByName[p.name] = p; });
+    SLOTS.forEach(function (s) {
+      var sel = document.getElementById(s.id);
+      sel.innerHTML = '<option value="">&mdash; choose &mdash;</option>';
+      pool.filter(function (p) { return p.position === s.pos; })
+        .sort(function (a, b) { return a.name < b.name ? -1 : 1; })
+        .forEach(function (p) {
+          var o = document.createElement("option");
+          o.value = p.name;
+          o.textContent = p.name + " (" + p.team + ")";
+          sel.appendChild(o);
+        });
+      sel.addEventListener("change", refreshPickState);
+    });
+    document.getElementById("pickSelects").style.display = "block";
+    document.getElementById("pickFallback").style.display = "none";
+    refreshPickState();
+  }
+
+  function refreshPickState() {
+    [["pick-RB1", "pick-RB2"], ["pick-WR1", "pick-WR2"]].forEach(function (pair) {
+      pair.forEach(function (id, i) {
+        var sel = document.getElementById(id);
+        var other = document.getElementById(pair[1 - i]).value;
+        Array.prototype.forEach.call(sel.options, function (o) {
+          o.disabled = !!o.value && o.value === other;
+        });
+      });
+    });
+    var warn = document.getElementById("capWarn");
+    if (teamCap) {
+      var counts = {};
+      SLOTS.forEach(function (s) {
+        var v = document.getElementById(s.id).value;
+        if (v && poolByName[v]) {
+          counts[poolByName[v].team] = (counts[poolByName[v].team] || 0) + 1;
+        }
+      });
+      var over = Object.keys(counts).filter(function (t) { return counts[t] > teamCap; });
+      if (over.length) {
+        warn.textContent = "Heads up: this round allows at most " + teamCap +
+          (teamCap === 1 ? " player" : " players") + " per team — you have " +
+          over.map(function (t) { return counts[t] + " from " + t; }).join(", ") +
+          ". Luna will ask you to change the extras before your lineup counts.";
+        warn.style.display = "block";
+      } else {
+        warn.style.display = "none";
+      }
+    }
   }
 
   function mailto(subject, body) {
@@ -297,9 +392,26 @@ DST: </textarea>
 
   document.getElementById("pickBtn").addEventListener("click", function () {
     var name = document.getElementById("pickName").value.trim();
-    var picks = document.getElementById("pickList").value.trim();
     var round = (data && data.currentRound) || "this round";
-    if (!name || !picks) { alert("Please enter your name and your picks."); return; }
+    if (!name) { alert("Please enter your name."); return; }
+    if (dropdownMode) {
+      var lines = [];
+      var missing = [];
+      SLOTS.forEach(function (s) {
+        var v = document.getElementById(s.id).value;
+        if (!v) { missing.push(s.slot); }
+        else { lines.push(s.slot + ": " + v + " (" + poolByName[v].team + ")"); }
+      });
+      if (missing.length) {
+        alert("Please choose all 8 starters — still missing: " + missing.join(", ") + ".");
+        return;
+      }
+      mailto("Playoff Challenge picks",
+        "Name: " + name + "\nRound: " + round + "\n\nMy picks:\n" + lines.join("\n"));
+      return;
+    }
+    var picks = document.getElementById("pickList").value.trim();
+    if (!picks) { alert("Please enter your picks."); return; }
     mailto("Playoff Challenge picks",
       "Name: " + name + "\nRound: " + round + "\n\nMy picks:\n" + picks);
   });

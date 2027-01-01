@@ -65,7 +65,11 @@ in the Muse space and publishes only what's public into `data.json`.
         {"slot": "QB", "player": "Josh Allen", "team": "BUF", "points": 24.6, "live": false}
       ]
     }
-  ]
+  ],
+  "pool": [
+    {"name": "Josh Allen", "position": "QB", "team": "BUF"}
+  ],
+  "teamCap": 1
 }
 ```
 
@@ -83,5 +87,13 @@ Field notes:
   public (their game has kicked off). `points` is that player's fantasy
   points so far; `live: true` badges the row LIVE while the game is in
   progress.
-- Valid slots: `QB`, `RB`, `WR`, `TE`, `FLEX`, `K`, `DST` (9 starters:
-  QB, 2 RB, 2 WR, TE, FLEX, K, DST).
+- `pool` — every player available for the current round (their team has a
+  game in the round and is not eliminated), as `{name, position, team}`.
+  The submit-picks form builds its dropdowns from this list; if `pool` is
+  missing or empty, the form falls back to a free-text box.
+- `teamCap` — the current round's per-team cap: `1` in the test rounds,
+  Wild Card, and Divisional; `2` in the Conference Championships; `null`
+  in the Super Bowl. The form warns (but does not block) when a selection
+  breaks the cap; Luna enforces it for real when entering the picks.
+- Valid slots: `QB`, `RB`, `WR`, `TE`, `K`, `DST` (8 starters:
+  QB, 2 RB, 2 WR, TE, K, DST). There is no FLEX.
